@@ -12,6 +12,7 @@ license = {text = "MIT"}
 dependencies = [
     "youtube-transcript-api>=1.0",
     "yt-dlp>=2024.0",
+    "PySocks>=1.7",
 ]
 
 [project.optional-dependencies]
