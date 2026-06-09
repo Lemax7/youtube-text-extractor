@@ -26,12 +26,12 @@ just search "query"    # Search YouTube
 1. `youtube_api` — youtube-transcript-api (pure HTTP, ~1s)
 2. `ytdlp` — yt-dlp subtitle download (~5s)
 3. `browser` — Playwright + tubetranscript.com (~30s, optional)
-4. `whisper` — yt-dlp audio + openai-whisper (~60s+, optional)
+4. `whisper` — yt-dlp audio + faster-whisper (~60s+, optional, small int8 on CPU)
 
 ## Conventions
 
 - Python 3.11+, ruff for lint/format, mypy strict
 - async public API (`get_transcript()`), sync search (`search_videos()`)
 - All strategies run sync code in `asyncio.to_thread()`
-- Optional deps: `playwright` (browser strategy), `openai-whisper` (whisper strategy)
+- Optional deps: `playwright` (browser strategy), `faster-whisper` (whisper strategy)
 - Tests mock external deps; browser/whisper tests skip if not installed

@@ -1,4 +1,4 @@
-"""Tier 4: yt-dlp audio download + openai-whisper local transcription."""
+"""Tier 4: yt-dlp audio download + faster-whisper local transcription."""
 
 from __future__ import annotations
 
@@ -17,18 +17,20 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+WHISPER_MODEL = "small"
+
 
 class WhisperStrategy(ITranscriptStrategy):
-    """Transcribe via yt-dlp audio download + openai-whisper."""
+    """Transcribe via yt-dlp audio download + faster-whisper."""
 
     def __init__(self) -> None:
-        import whisper  # noqa: F401
+        import faster_whisper  # noqa: F401
 
     async def fetch(self, video_id: str, config: TranscriptConfig) -> TranscriptResult:
         return await asyncio.to_thread(self._fetch_sync, video_id, config)
 
     def _fetch_sync(self, video_id: str, config: TranscriptConfig) -> TranscriptResult:
-        import whisper
+        from faster_whisper import WhisperModel
 
         from youtube_text_extractor.config import TranscriptResult, TranscriptSegment
 
@@ -57,29 +59,30 @@ class WhisperStrategy(ITranscriptStrategy):
                     )
                 audio_path = audio_files[0]
 
-            # Transcribe with Whisper
+            # Transcribe with faster-whisper (int8 keeps RAM ~1GB on CPU-only hosts)
             logger.info("Running Whisper transcription for %s...", video_id)
             language = config.languages[0] if config.languages else None
-            model = whisper.load_model("base")
-            whisper_result = model.transcribe(
+            model = WhisperModel(WHISPER_MODEL, device="cpu", compute_type="int8")
+            whisper_segments, info = model.transcribe(
                 str(audio_path),
                 language=language,
+                beam_size=5,
             )
 
             segments = [
                 TranscriptSegment(
-                    text=seg["text"].strip(),
-                    start=seg["start"],
-                    duration=seg["end"] - seg["start"],
+                    text=seg.text.strip(),
+                    start=seg.start,
+                    duration=seg.end - seg.start,
                 )
-                for seg in whisper_result.get("segments", [])
-                if seg.get("text", "").strip()
+                for seg in whisper_segments
+                if seg.text.strip()
             ]
 
             if not segments:
                 raise WhisperError(f"Whisper produced no segments for {video_id}")
 
-            detected_lang = whisper_result.get("language", language or "en")
+            detected_lang = info.language or language or "en"
 
             return TranscriptResult(
                 video_id=video_id,
